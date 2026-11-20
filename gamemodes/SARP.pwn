@@ -74,6 +74,7 @@
 #include "features/admin/header"
 #include "features/player/header"
 #include "features/actors/core"
+#include "features/thermal_camera/header"
 
 #include "features/breach_shotgun.inc"
 
