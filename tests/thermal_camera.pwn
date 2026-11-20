@@ -19,12 +19,21 @@ hook native TogglePlayerControllable(playerid, toggle)
 #pragma warning pop
 
 new TestWearer = INVALID_PLAYER_ID, TestObserver = INVALID_PLAYER_ID;
+new TestLastMessage[MAX_PLAYERS][144];
+
+stock ThermalTestSendMessage(playerid, color, const message[])
+{
+    format(TestLastMessage[playerid], sizeof(TestLastMessage[]), "%s", message);
+    return SendClientMessage(playerid, color, message);
+}
 stock ThermalTestIsNPC(playerid)
 {
     return playerid != TestWearer && playerid != TestObserver && IsPlayerNPC(playerid);
 }
 #define IsPlayerNPC ThermalTestIsNPC
+#define va_SendClientMessage( ThermalTestSendMessage(
 #include "features/thermal_camera/header"
+#undef va_SendClientMessage
 #undef IsPlayerNPC
 
 new Checks, Failures;
@@ -100,12 +109,18 @@ stock TestTwoPlayers()
     Check(ThermalPlayer[wearer][ThermalIssuedSlot] == issued, "equipping twice keeps one camera");
 
     PressViewer(wearer);
+    Check(strfind(TestLastMessage[wearer], "Abriendo el visor", true) == 0, "opening acknowledges the command immediately");
+    PressViewer(wearer);
+    Check(ThermalPlayer[wearer][ThermalPhase] == THERMAL_IDLE && strfind(TestLastMessage[wearer], "Has cancelado", true) == 0,
+        "a second press while waiting confirms the cancellation");
+    PressViewer(wearer);
     new oldTicket = ThermalPlayer[wearer][ThermalTicket];
     Check(ThermalPlayer[wearer][ThermalPhase] == THERMAL_PAIRING && ThermalPlayer[wearer][ThermalSignal] != PlayerText:INVALID_TEXT_DRAW
         && ThermalPlayer[observer][ThermalSignal] == PlayerText:INVALID_TEXT_DRAW, "only the wearer receives a private pairing signal");
     Check(!ThermalPlayer[wearer][ThermalHostLocked], "a pending request leaves host movement controls free");
     ThermalTickPlayer(wearer, ThermalPlayer[wearer][ThermalLastReply] + THERMAL_PAIR_TIMEOUT_MS);
     Check(ThermalPlayer[wearer][ThermalPhase] == THERMAL_IDLE && ThermalHasCamera(wearer), "missing client support times out without taking the item");
+    Check(strfind(TestLastMessage[wearer], "MoonLoader", true) != -1, "timeout tells the wearer which loader to check");
     ClientReply(wearer, oldTicket);
     Check(ThermalPlayer[wearer][ThermalPhase] == THERMAL_IDLE, "a delayed answer cannot revive the expired request");
 

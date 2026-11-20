@@ -8,6 +8,8 @@ El módulo registra el objeto y el comando `/termica` con un único include en `
 2. Extrae `moonsamp.zip` en la carpeta de `gta_sa.exe`. Si esa instalación tiene `SAMPFUNCS.asi`, sigue las instrucciones del autor para desactivarlo y cargar moonsamp. [moonsamp 0.11.7](https://github.com/akacross/moonsamp/releases/tag/v0.11.7)
 3. Copia el script en `GTA San Andreas/moonloader/lsfd_thermal_camera.lua` y abre el juego. [Script del visor](client/lsfd_thermal_camera.lua)
 
+Al arrancar GTA, comprueba que `moonloader/moonloader.log` registre el script `lsfd_thermal_camera.lua`. La versión de SA-MP que detectó moonsamp queda en `moonsamp.log`, junto a `gta_sa.exe`.
+
 Solo quien usa el visor necesita el complemento. Los observadores reciben el modelo mediante la descarga normal de SA-MP. Si el portador carece del complemento, el intento caduca a los cinco segundos y conserva el control de su personaje.
 
 ## Servidor e inventario

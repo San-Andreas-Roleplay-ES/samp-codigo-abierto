@@ -23,8 +23,8 @@
 #define THERMAL_WIRE_PREFIX          "LSFD/TIC/1/"
 #define THERMAL_MAX_TICKET           (999999999)
 
-new const Float:ThermalHandOffset[] = {0.055, 0.025, -0.015};
-new const Float:ThermalHandRotation[] = {0.0, 90.0, 0.0};
+new const Float:ThermalHandOffset[] = {0.150, 0.075, -0.015};
+new const Float:ThermalHandRotation[] = {180.0, -90.0, 0.0};
 
 enum E_THERMAL_PHASE
 {

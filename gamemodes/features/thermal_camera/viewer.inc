@@ -60,7 +60,7 @@ stock ThermalRequestView(playerid, now)
     ThermalPlayer[playerid][ThermalInterior] = GetPlayerInterior(playerid);
     ThermalPlayer[playerid][ThermalWorld] = GetPlayerVirtualWorld(playerid);
     ApplyAnimation(playerid, THERMAL_POSE_LIB, "null", THERMAL_POSE_SPEED, 0, 0, 0, 0, 0, 0);
-    return 1;
+    return SendClientMessage(playerid, THERMAL_MESSAGE_COLOUR, "Abriendo el visor térmico...");
 }
 
 stock ThermalTickPlayer(playerid, now)
@@ -79,7 +79,7 @@ stock ThermalTickPlayer(playerid, now)
     {
         ThermalClose(playerid);
         if (phase == THERMAL_PAIRING)
-            SendClientMessage(playerid, THERMAL_MESSAGE_COLOUR, "El visor necesita el complemento de cámara térmica de LSFD.");
+            SendClientMessage(playerid, THERMAL_MESSAGE_COLOUR, "El visor no respondió. Comprueba que MoonLoader haya cargado el complemento de cámara térmica de LSFD.");
         else SendClientMessage(playerid, THERMAL_MESSAGE_COLOUR, "Se perdió la conexión con el visor.");
         return;
     }
@@ -140,8 +140,10 @@ stock ThermalCommand(playerid, const params[])
 {
     if (isnull(params))
     {
-        if (ThermalPlayer[playerid][ThermalPhase] == THERMAL_IDLE) return ThermalRequestView(playerid, GetTickCount());
+        new E_THERMAL_PHASE:phase = ThermalPlayer[playerid][ThermalPhase];
+        if (phase == THERMAL_IDLE) return ThermalRequestView(playerid, GetTickCount());
         ThermalClose(playerid);
+        if (phase == THERMAL_PAIRING) return SendClientMessage(playerid, THERMAL_MESSAGE_COLOUR, "Has cancelado la apertura del visor.");
         return 1;
     }
     if (strfind(params, "visor ", true) == 0) return ThermalReply(playerid, ThermalReadTicket(params, 6), GetTickCount());
