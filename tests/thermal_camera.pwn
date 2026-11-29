@@ -20,6 +20,19 @@ hook native TogglePlayerControllable(playerid, toggle)
 
 new TestWearer = INVALID_PLAYER_ID, TestObserver = INVALID_PLAYER_ID;
 new TestLastMessage[MAX_PLAYERS][144];
+new TestLastSignal[MAX_PLAYERS][48];
+
+stock PlayerText:TestCreateSignal(playerid, Float:x, Float:y, text[])
+{
+    format(TestLastSignal[playerid], sizeof(TestLastSignal[]), "%s", text);
+    return CreatePlayerTextDraw(playerid, x, y, text);
+}
+
+stock TestUpdateSignal(playerid, PlayerText:draw, text[])
+{
+    format(TestLastSignal[playerid], sizeof(TestLastSignal[]), "%s", text);
+    return PlayerTextDrawSetString(playerid, draw, text);
+}
 
 stock ThermalTestSendMessage(playerid, color, const message[])
 {
@@ -30,11 +43,26 @@ stock ThermalTestIsNPC(playerid)
 {
     return playerid != TestWearer && playerid != TestObserver && IsPlayerNPC(playerid);
 }
+#define va_CreatePlayerTextDraw( TestCreateSignal(
+#define va_PlayerTextDrawSetString( TestUpdateSignal(
+#define ApplyAnimation ThermalTestApplyAnimation
 #define IsPlayerNPC ThermalTestIsNPC
 #define va_SendClientMessage( ThermalTestSendMessage(
 #include "features/thermal_camera/header"
 #undef va_SendClientMessage
 #undef IsPlayerNPC
+#undef ApplyAnimation
+#undef va_CreatePlayerTextDraw
+#undef va_PlayerTextDrawSetString
+
+new TestPoseDuration[MAX_PLAYERS] = {-1, ...};
+
+stock ThermalTestApplyAnimation(playerid, library[], name[], Float:speed, loop, lockx, locky, freeze, time, sync)
+{
+    if (!strcmp(library, THERMAL_POSE_LIB) && !strcmp(name, THERMAL_POSE_NAME) && freeze && sync == 1)
+        TestPoseDuration[playerid] = time;
+    return ApplyAnimation(playerid, library, name, speed, loop, lockx, locky, freeze, time, sync);
+}
 
 new Checks, Failures;
 stock Check(bool:passed, const description[])
@@ -81,14 +109,42 @@ public TestThermalCamera()
     return 1;
 }
 
+stock TestVisorSignals(playerid)
+{
+    new expected[48];
+    PressViewer(playerid);
+    new ticket = ThermalPlayer[playerid][ThermalTicket];
+    format(expected, sizeof(expected), "THERMAL_CAMERA/1/wait/%d", ticket);
+    Check(!strcmp(TestLastSignal[playerid], expected), "new sessions advertise the handheld camera protocol");
+    ClientReply(playerid, ticket);
+    format(expected, sizeof(expected), "THERMAL_CAMERA/1/view/%d", ticket);
+    Check(!strcmp(TestLastSignal[playerid], expected), "current clients receive the matching active signal");
+    PressViewer(playerid);
+
+    PressViewer(playerid);
+    ticket = ThermalPlayer[playerid][ThermalTicket];
+    new requestedAt = ThermalPlayer[playerid][ThermalLastReply];
+    ThermalTickPlayer(playerid, requestedAt + THERMAL_LEGACY_RETRY_MS);
+    format(expected, sizeof(expected), "LSFD/TIC/1/wait/%d", ticket);
+    Check(!strcmp(TestLastSignal[playerid], expected) && ThermalPlayer[playerid][ThermalLastReply] == requestedAt,
+        "a 1.1 client sees its signal within the original pairing window");
+    ThermalReply(playerid, ticket, requestedAt + THERMAL_LEGACY_RETRY_MS + 1);
+    format(expected, sizeof(expected), "LSFD/TIC/1/view/%d", ticket);
+    Check(!strcmp(TestLastSignal[playerid], expected) && ThermalPlayer[playerid][ThermalPhase] == THERMAL_VIEWING,
+        "a 1.1 client can both acknowledge the request and open its viewer");
+    PressViewer(playerid);
+}
+
 stock TestTwoPlayers()
 {
     new wearer = TestWearer, observer = TestObserver;
     FCNPC_Spawn(wearer, 277, 100.0, 200.0, 10.0);
-    FCNPC_Spawn(observer, 277, 101.0, 200.0, 10.0);
+    FCNPC_Spawn(observer, 7, 101.0, 200.0, 10.0);
     new movementWrites = TestMovementWrites[wearer];
     PressViewer(wearer);
     Check(ThermalPlayer[wearer][ThermalPhase] == THERMAL_IDLE, "empty hands cannot open the viewer");
+    TestCommand_termica(wearer, "anim");
+    Check(TestPoseDuration[wearer] == -1, "the pose check requires a handheld camera");
     TestCommand_termica(wearer, "equipar");
     Check(!ThermalHasCamera(wearer), "standalone equipment waits for artwork");
     CallLocalFunction("OnPlayerFinishedDownloading", "ii", wearer, 0);
@@ -107,6 +163,25 @@ stock TestTwoPlayers()
     Check(issued >= 2 && ThermalHasCamera(wearer) && IsPlayerAttachedObjectSlotUsed(wearer, issued), "standalone equipment chooses a free native attachment slot");
     TestCommand_termica(wearer, "equipar");
     Check(ThermalPlayer[wearer][ThermalIssuedSlot] == issued, "equipping twice keeps one camera");
+    TestCommand_termica(wearer, "anim");
+    Check(TestPoseDuration[wearer] == 8000 && TestPoseDuration[observer] == -1
+        && ThermalPlayer[wearer][ThermalSignal] == PlayerText:INVALID_TEXT_DRAW && TestMovementWrites[wearer] == movementWrites,
+        "the timed pose uses the real animation without opening the visor or locking controls");
+
+    TestVisorSignals(wearer);
+    SetPlayerTeam(observer, NO_TEAM);
+    SetPlayerAttachedObject(observer, 3, THERMAL_MODEL_ID, THERMAL_LEFT_HAND);
+    PressViewer(observer); ClientReply(observer, ThermalPlayer[observer][ThermalTicket]);
+    Check(ThermalPlayer[observer][ThermalPhase] == THERMAL_VIEWING && TestPoseDuration[observer] == 0,
+        "a civilian without a team can use an inventory camera in the left hand");
+    SetPlayerTeam(observer, 3);
+    ThermalTickPlayer(observer, GetTickCount());
+    Check(GetPlayerTeam(observer) == 3 && ThermalPlayer[observer][ThermalPhase] == THERMAL_VIEWING,
+        "changing teams while holding the object leaves the camera available");
+    TestCommand_termica(observer, "anim");
+    Check(ThermalPlayer[observer][ThermalPhase] == THERMAL_IDLE && ThermalPlayer[observer][ThermalSignal] == PlayerText:INVALID_TEXT_DRAW
+        && TestPoseDuration[observer] == 8000, "the pose check also leaves an active first-person viewer");
+    RemovePlayerAttachedObject(observer, 3);
 
     PressViewer(wearer);
     Check(strfind(TestLastMessage[wearer], "Abriendo el visor", true) == 0, "opening acknowledges the command immediately");
@@ -158,6 +233,14 @@ stock TestTwoPlayers()
     Check(IsPlayerAttachedObjectSlotUsed(wearer, issued) != 0 && IsPlayerAttachedObjectSlotUsed(wearer, 0) != 0,
         "storage preserves another system's attachments, including one reusing the original slot");
 
+    TestCommand_termica(wearer, "equipar");
+    new inventorySlot = ThermalPlayer[wearer][ThermalIssuedSlot];
+    SetPlayerAttachedObject(wearer, inventorySlot, THERMAL_MODEL_ID, THERMAL_LEFT_HAND);
+    TestCommand_termica(wearer, "guardar");
+    Check(ThermalPlayer[wearer][ThermalIssuedSlot] == THERMAL_NO_SLOT && ThermalHasCamera(wearer)
+        && IsPlayerAttachedObjectSlotUsed(wearer, inventorySlot), "returning test equipment preserves a camera replaced by the inventory");
+    RemovePlayerAttachedObject(wearer, inventorySlot);
+
     SetPlayerAttachedObject(wearer, 3, THERMAL_MODEL_ID, THERMAL_LEFT_HAND);
     SetPlayerAttachedObject(wearer, 4, THERMAL_MODEL_ID, THERMAL_RIGHT_HAND);
     PressViewer(wearer); ClientReply(wearer, ThermalPlayer[wearer][ThermalTicket]);
@@ -170,7 +253,7 @@ stock TestTwoPlayers()
     PressViewer(wearer); PressViewer(observer);
     ClientReply(wearer, ThermalPlayer[wearer][ThermalTicket]); ClientReply(observer, ThermalPlayer[observer][ThermalTicket]);
     Check(ThermalPlayer[wearer][ThermalTicket] != ThermalPlayer[observer][ThermalTicket]
-        && ThermalPlayer[observer][ThermalPhase] == THERMAL_VIEWING, "two equipped firefighters have independent sessions");
+        && ThermalPlayer[observer][ThermalPhase] == THERMAL_VIEWING, "two equipped characters have independent sessions");
     FCNPC_SetPosition(wearer, 125.0, 200.0, 10.0); ThermalTickPlayer(wearer, GetTickCount());
     Check(ThermalPlayer[wearer][ThermalPhase] == THERMAL_IDLE && ThermalPlayer[observer][ThermalPhase] == THERMAL_VIEWING,
         "a teleport closes only the displaced viewer");

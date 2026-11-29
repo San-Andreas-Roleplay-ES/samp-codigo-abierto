@@ -38,7 +38,7 @@ $port = 7792..7810 | Where-Object {
 } | Select-Object -First 1
 if (!$port) { throw 'No free test port.' }
 $config = @('bind 127.0.0.1', "port $port", 'maxplayers 5', 'maxnpc 2', 'announce 0', 'query 0', 'useartwork 1',
-    'hostname LSFD TIC tests', ('rcon_password ' + [guid]::NewGuid().ToString('N')), 'gamemode0 thermal_test 1', 'plugins FCNPC-DL')
+    'hostname Thermal Camera tests', ('rcon_password ' + [guid]::NewGuid().ToString('N')), 'gamemode0 thermal_test 1', 'plugins FCNPC-DL')
 [IO.File]::WriteAllLines((Join-Path $testDir 'server.cfg'), $config, [Text.Encoding]::ASCII)
 $process = Start-Process -FilePath (Join-Path $testDir 'samp-server.exe') -WorkingDirectory $testDir -WindowStyle Hidden -PassThru
 try {

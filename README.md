@@ -27,9 +27,9 @@ El objetivo de este proyecto de código abierto es democratizar el conocimiento, 
 2. Descomprimir el Pawn Compiler en la carpeta /pawno.
 3. Compilar en tu editor favorito y ejecutar samp-server.exe.
 
-## Cámara térmica de LSFD
+## Cámara térmica de mano
 
-[Guía de uso](gamemodes/features/thermal_camera/GUIA.md) · [Instalación y pruebas](gamemodes/features/thermal_camera/README.md)
+[Guía de uso](gamemodes/features/thermal_camera/GUIA.md) · [Instalar el visor en GTA](gamemodes/features/thermal_camera/INSTALACION.md) · [Integración y pruebas](gamemodes/features/thermal_camera/README.md)
 
 ## Licencia
 Este proyecto está licenciado bajo los términos de la [Licencia MIT](https://opensource.org/licenses/MIT). Eres libre de usar, modificar y distribuir este software con pocas restricciones.  

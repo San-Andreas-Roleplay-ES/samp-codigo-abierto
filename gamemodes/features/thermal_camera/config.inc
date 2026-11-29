@@ -20,7 +20,10 @@
 #define THERMAL_LINK_TIMEOUT_MS      (6500)
 #define THERMAL_ANCHOR_TOLERANCE     (0.8)
 #define THERMAL_MESSAGE_COLOUR       (0xDADADAFF)
-#define THERMAL_WIRE_PREFIX          "LSFD/TIC/1/"
+#define THERMAL_WIRE_PREFIX          "THERMAL_CAMERA/1/"
+#define THERMAL_LEGACY_WIRE_PREFIX   "LSFD/TIC/1/"
+#define THERMAL_LEGACY_RETRY_MS      (2000)
+#define THERMAL_SIGNAL_SIZE          (48)
 #define THERMAL_MAX_TICKET           (999999999)
 
 new const Float:ThermalHandOffset[] = {0.150, 0.075, -0.015};
@@ -47,6 +50,7 @@ enum E_THERMAL_PLAYER
     ThermalBeforePose,
     ThermalPoseAt,
     bool:ThermalRetryPose,
+    bool:ThermalLegacySignal,
     bool:ThermalHostLocked,
     bool:ThermalAssetsReady,
     ThermalHeldSlots,

@@ -13,9 +13,14 @@ stock bool:ThermalPosePlaying(playerid)
     return !strcmp(library, THERMAL_POSE_LIB, true) && !strcmp(name, THERMAL_POSE_NAME, true);
 }
 
-stock ThermalRaiseCamera(playerid)
+stock ThermalPreloadPose(playerid)
 {
-    return ApplyAnimation(playerid, THERMAL_POSE_LIB, THERMAL_POSE_NAME, THERMAL_POSE_SPEED, 0, 1, 1, 1, 0, 1);
+    return ApplyAnimation(playerid, THERMAL_POSE_LIB, "null", THERMAL_POSE_SPEED, 0, 0, 0, 0, 0, 0);
+}
+
+stock ThermalRaiseCamera(playerid, duration = 0)
+{
+    return ApplyAnimation(playerid, THERMAL_POSE_LIB, THERMAL_POSE_NAME, THERMAL_POSE_SPEED, 0, 1, 1, 1, duration, 1);
 }
 
 stock ThermalClose(playerid)
@@ -33,6 +38,11 @@ stock ThermalClose(playerid)
     ThermalPlayer[playerid][ThermalSignal] = PlayerText:INVALID_TEXT_DRAW;
 }
 
+stock ThermalFormatSignal(text[], size, const phase[], ticket, bool:legacy = false)
+{
+    return format(text, size, "%s%s/%d", legacy ? THERMAL_LEGACY_WIRE_PREFIX : THERMAL_WIRE_PREFIX, phase, ticket);
+}
+
 stock ThermalRequestView(playerid, now)
 {
     if (!ThermalIsOnFoot(playerid))
@@ -43,8 +53,8 @@ stock ThermalRequestView(playerid, now)
         return SendClientMessage(playerid, THERMAL_MESSAGE_COLOUR, "Ahora no puedes levantar la cámara.");
 
     if (++ThermalLastTicket > THERMAL_MAX_TICKET) ThermalLastTicket = 1;
-    new text[48];
-    format(text, sizeof(text), THERMAL_WIRE_PREFIX "wait/%d", ThermalLastTicket);
+    new text[THERMAL_SIGNAL_SIZE];
+    ThermalFormatSignal(text, sizeof(text), "wait", ThermalLastTicket);
     new PlayerText:signal = CreatePlayerTextDraw(playerid, 320.0, 220.0, text);
     if (signal == PlayerText:INVALID_TEXT_DRAW)
         return SendClientMessage(playerid, THERMAL_MESSAGE_COLOUR, "No se pudo abrir el visor. Inténtalo de nuevo.");
@@ -54,12 +64,13 @@ stock ThermalRequestView(playerid, now)
     PlayerTextDrawShow(playerid, signal);
 
     ThermalPlayer[playerid][ThermalSignal] = signal;
+    ThermalPlayer[playerid][ThermalLegacySignal] = false;
     ThermalPlayer[playerid][ThermalTicket] = ThermalLastTicket;
     ThermalPlayer[playerid][ThermalPhase] = THERMAL_PAIRING;
     ThermalPlayer[playerid][ThermalLastReply] = now;
     ThermalPlayer[playerid][ThermalInterior] = GetPlayerInterior(playerid);
     ThermalPlayer[playerid][ThermalWorld] = GetPlayerVirtualWorld(playerid);
-    ApplyAnimation(playerid, THERMAL_POSE_LIB, "null", THERMAL_POSE_SPEED, 0, 0, 0, 0, 0, 0);
+    ThermalPreloadPose(playerid);
     return SendClientMessage(playerid, THERMAL_MESSAGE_COLOUR, "Abriendo el visor térmico...");
 }
 
@@ -79,11 +90,21 @@ stock ThermalTickPlayer(playerid, now)
     {
         ThermalClose(playerid);
         if (phase == THERMAL_PAIRING)
-            SendClientMessage(playerid, THERMAL_MESSAGE_COLOUR, "El visor no respondió. Comprueba que MoonLoader haya cargado el complemento de cámara térmica de LSFD.");
+            SendClientMessage(playerid, THERMAL_MESSAGE_COLOUR, "El visor no respondió. Comprueba que MoonLoader haya cargado el complemento de la cámara térmica.");
         else SendClientMessage(playerid, THERMAL_MESSAGE_COLOUR, "Se perdió la conexión con el visor.");
         return;
     }
-    if (phase != THERMAL_VIEWING) return;
+    if (phase == THERMAL_PAIRING)
+    {
+        if (!ThermalPlayer[playerid][ThermalLegacySignal] && now - ThermalPlayer[playerid][ThermalLastReply] >= THERMAL_LEGACY_RETRY_MS)
+        {
+            new text[THERMAL_SIGNAL_SIZE];
+            ThermalPlayer[playerid][ThermalLegacySignal] = true;
+            ThermalFormatSignal(text, sizeof(text), "wait", ThermalPlayer[playerid][ThermalTicket], true);
+            PlayerTextDrawSetString(playerid, ThermalPlayer[playerid][ThermalSignal], text);
+        }
+        return;
+    }
     if (!IsPlayerInRangeOfPoint(playerid, THERMAL_ANCHOR_TOLERANCE, ThermalPlayer[playerid][ThermalAnchorX],
         ThermalPlayer[playerid][ThermalAnchorY], ThermalPlayer[playerid][ThermalAnchorZ]))
     {
@@ -117,8 +138,8 @@ stock ThermalReply(playerid, ticket, now)
     ThermalPlayer[playerid][ThermalRetryPose] = true;
     SetPlayerVelocity(playerid, 0.0, 0.0, 0.0);
     ThermalRaiseCamera(playerid);
-    new text[48];
-    format(text, sizeof(text), THERMAL_WIRE_PREFIX "view/%d", ticket);
+    new text[THERMAL_SIGNAL_SIZE];
+    ThermalFormatSignal(text, sizeof(text), "view", ticket, ThermalPlayer[playerid][ThermalLegacySignal]);
     PlayerTextDrawSetString(playerid, ThermalPlayer[playerid][ThermalSignal], text);
     return 1;
 }
@@ -153,6 +174,13 @@ stock ThermalCommand(playerid, const params[])
         return 1;
     }
     #if THERMAL_STANDALONE_EQUIPMENT
+        if (!strcmp(params, "anim", true))
+        {
+            if (!ThermalIsOnFoot(playerid) || ThermalPlayer[playerid][ThermalHostLocked] || !ThermalHasCamera(playerid))
+                return SendClientMessage(playerid, THERMAL_MESSAGE_COLOUR, "Debes estar a pie y tener la cámara en la mano para probar la postura.");
+            ThermalClose(playerid);
+            return ThermalRaiseCamera(playerid, 8000);
+        }
         if (!strcmp(params, "equipar", true)) return ThermalEquipCamera(playerid);
         if (!strcmp(params, "guardar", true))
         {

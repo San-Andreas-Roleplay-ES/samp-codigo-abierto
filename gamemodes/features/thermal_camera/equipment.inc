@@ -5,7 +5,7 @@ stock bool:ThermalRegisterModel()
     ThermalModelReady = FindModelFileNameFromCRC(THERMAL_DFF_CRC, dff, sizeof(dff)) != 0
         && FindTextureFileNameFromCRC(THERMAL_TXD_CRC, txd, sizeof(txd)) != 0
         && !strcmp(dff, THERMAL_DFF) && !strcmp(txd, THERMAL_TXD);
-    if (!ThermalModelReady) print("[LSFD TIC] Revisa los archivos de models/thermal_camera y useartwork.");
+    if (!ThermalModelReady) print("[TIC] Revisa los archivos de models/thermal_camera y useartwork.");
     return ThermalModelReady;
 }
 
@@ -31,13 +31,16 @@ stock bool:ThermalHasCamera(playerid)
 stock ThermalTrackAttachment(playerid, slot, modelid, bone)
 {
     if (playerid < 0 || playerid >= MAX_PLAYERS || slot < 0 || slot >= MAX_PLAYER_ATTACHED_OBJECTS) return 0;
+    if (ThermalPlayer[playerid][ThermalIssuedSlot] == slot)
+        ThermalPlayer[playerid][ThermalIssuedSlot] = THERMAL_NO_SLOT;
     if (modelid == THERMAL_MODEL_ID && (bone == THERMAL_RIGHT_HAND || bone == THERMAL_LEFT_HAND))
+    {
+        if (!ThermalPlayer[playerid][ThermalHeldSlots]) ThermalPreloadPose(playerid);
         ThermalPlayer[playerid][ThermalHeldSlots] |= 1 << slot;
+    }
     else
     {
         ThermalPlayer[playerid][ThermalHeldSlots] &= ~(1 << slot);
-        if (ThermalPlayer[playerid][ThermalIssuedSlot] == slot)
-            ThermalPlayer[playerid][ThermalIssuedSlot] = THERMAL_NO_SLOT;
         if (ThermalPlayer[playerid][ThermalPhase] != THERMAL_IDLE && !ThermalHasCamera(playerid))
             ThermalClose(playerid);
     }
